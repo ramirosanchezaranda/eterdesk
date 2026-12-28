@@ -1,0 +1,47 @@
+@font-face{font-family:Formom;src:url(/ZTFormom.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter Tight;src:url(/InterTight-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Inter Tight;src:url(/InterTight-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+:root{--tinta:#181717;--papel:#fbfbf8;--gris:#5c5c59;--lima:#d6f05a;--z:54px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:40px}
+body{font:400 18px/1.55 "Inter Tight",system-ui,sans-serif;color:var(--tinta);background:var(--papel);overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+h1,h2{font-family:Formom,"Inter Tight",sans-serif;font-weight:400;line-height:1.04;letter-spacing:-.02em;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:3px solid #466d92;outline-offset:3px;border-radius:8px}
+.hero{min-height:100svh;background:#5b83b8 url(/img/fondo.webp) center bottom/cover;color:#fff;padding:28px clamp(20px,5vw,72px) 130px;display:grid;grid-template:auto 1fr/1fr auto;gap:0 40px;align-items:center}
+.hero nav{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;align-self:start}
+.hero nav b{font:400 24px Formom,sans-serif}
+.hero nav a{padding:10px 4px;text-underline-offset:4px}
+.t{max-width:720px;align-self:start;margin-top:clamp(24px,9vh,96px)}
+h1{font-size:clamp(44px,7vw,92px)}
+.t p{font-size:clamp(18px,1.6vw,22px);max-width:34em;margin:22px 0 30px}
+.btn{display:inline-block;background:var(--tinta);color:#fff;text-decoration:none;font-weight:500;padding:14px 26px;border-radius:28px;transition:background .2s,color .2s}
+.btn:hover{background:var(--lima);color:var(--tinta)}
+.reloj{align-self:start;margin-top:clamp(24px,9vh,96px);width:300px;padding:22px 26px;border-radius:32px;background:radial-gradient(circle at 104% 60%,#1c0d0c 0 22%,#ffd9b0 27%,#e8704a 31%,#5b6cf0 38%,transparent 52%),#0b0b10}
+.reloj time{display:block;font:400 64px/1 Formom,sans-serif}
+.reloj small{font-size:14px;opacity:.85}
+main{max-width:1240px;margin:auto;padding:0 clamp(20px,4vw,48px)}
+section{padding:clamp(72px,11vw,140px) 0 0}
+.tx{display:grid;grid-template-columns:1fr 1fr;gap:16px 48px;align-items:end;margin-bottom:36px}
+h2{font-size:clamp(32px,4.2vw,56px)}
+.tx p{color:var(--gris);max-width:36em}
+.scr{border-radius:24px;width:100%}
+.win{border-radius:14px;box-shadow:0 0 0 1px #0000000f,0 24px 60px -18px #1b2a3a59}
+#archivos .win,#ajustes .win{margin:auto}
+.par{display:flex;gap:28px;justify-content:center;background:#9fb3cb url(/img/fondo.webp) center/cover;border-radius:24px;padding:48px 24px}
+.par img{width:min(376px,46%);align-self:start}
+.ics{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:22px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}
+dl div{border-top:1px solid #1817172e;padding:22px 0 30px}
+dt{font-weight:500;font-size:20px;margin-bottom:6px}
+dd{color:var(--gris)}
+.st{margin-top:20px;background:#eeefe9;border-radius:20px;padding:22px 26px}
+footer{max-width:1240px;margin:auto;padding:80px clamp(20px,4vw,48px) 150px;color:var(--gris);display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-between}
+footer a{margin-right:20px;display:inline-block;padding:6px 0;text-underline-offset:4px}
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:10px;height:calc(var(--z) + 22px);padding:11px 13px;border-radius:26px;background:#1a1716db;box-shadow:inset 0 0 0 1px #ffffff24;z-index:5}
+.dock a{position:relative;width:var(--w,var(--z));flex:none;transition:width .12s ease-out}
+.dock span{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#1a1716;color:#fff;font-size:13px;padding:5px 11px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .15s}
+.dock a:hover span,.dock a:focus-visible span{opacity:1}
+@media(max-width:820px){:root{--z:clamp(30px,8.6vw,46px)}body{font-size:17px}.hero{grid-template-columns:1fr;align-content:start}.reloj{margin-top:36px;justify-self:start;width:260px}.tx,dl{grid-template-columns:1fr}.dock{gap:6px;padding:11px 10px}.par{gap:14px;padding:24px 14px}.par img{width:48%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
