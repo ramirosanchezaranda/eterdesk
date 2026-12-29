@@ -1,6 +1,6 @@
 [package]
 name = "eterdesk"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 description = "Dock, explorador de archivos y panel de recursos para Windows"
 

@@ -59,6 +59,8 @@ enum Kind {
     /// red, sonido y batería
     Status,
     Bell,
+    /// un programa espera permiso de administrador
+    Permiso,
     /// los íconos junto al reloj de Windows
     Tray,
 }
@@ -165,6 +167,8 @@ struct Dock {
     avisos: std::collections::HashSet<isize>,
     peek: Option<Instant>,
     n_avisos: isize,
+    /// hay un permiso esperando: el dock no se esconde
+    pide: bool,
 }
 
 thread_local!(static D: RefCell<Option<Dock>> = const { RefCell::new(None) });
@@ -326,7 +330,7 @@ unsafe fn run() {
             scale: 1.0, mon: RECT::default(), mouse: None, amp: 0.0, slide: 0.0, bounce: None, press: None,
             dragging: false, menu_open: false, fullscreen: false, trash_full: false, light: is_light(),
             clock: Default::default(), appbar: false, ticks: 0, animating: false, fg: 0,
-            glyph, estado: Default::default(), avisos: Default::default(), peek: None, n_avisos: -1,
+            glyph, estado: Default::default(), avisos: Default::default(), peek: None, n_avisos: -1, pide: false,
         })
     });
     DragAcceptFiles(hwnd, true);
@@ -449,11 +453,36 @@ unsafe fn window_key(h: HWND) -> String {
     if aumid.contains('!') { format!("shell:AppsFolder\\{aumid}") } else { exe }
 }
 
+pub const PERMISO: &str = "~permiso";
+
+/// La ventana que deja Windows cuando un programa pide permiso de administrador (o la contraseña) desde el fondo.
+/// Es de un proceso del sistema que no se puede consultar: por eso no entra en la lista común. Solo se la
+/// muestra; aceptar o no sigue siendo cosa del usuario en la pantalla de Windows.
+unsafe fn es_permiso(h: HWND) -> bool {
+    let c = class_name(h);
+    if !(c.contains("Secure UAP") || c == "Credential Dialog Xaml Host") || !IsWindowVisible(h).as_bool() { return false }
+    let mut pid = 0;
+    GetWindowThreadProcessId(h, Some(&mut pid));
+    // que un programa cualquiera no pueda hacerse pasar: o no se deja abrir, o está en System32
+    let exe = process_exe(pid).0.to_lowercase();
+    exe.is_empty() || ["consent.exe", "svchost.exe", "credentialuibroker.exe"].iter().any(|x| exe.ends_with(&format!("\\windows\\system32\\{x}")))
+}
+
+/// Windows no siempre avisa cuando un proceso del sistema abre o cierra su ventana: se mira en cada vuelta.
+fn permisos_abiertos() -> usize {
+    unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> BOOL { if es_permiso(h) { *(l.0 as *mut usize) += 1 } true.into() }
+    let mut n = 0usize;
+    unsafe { let _ = EnumWindows(Some(cb), LPARAM(&mut n as *mut _ as isize)); }
+    n
+}
+
 /// De adelante hacia atrás (orden Z).
 fn open_windows() -> Vec<Win> {
     unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> BOOL {
         let v = &mut *(l.0 as *mut Vec<Win>);
-        if is_app_window(h) {
+        if es_permiso(h) {
+            v.push(Win { hwnd: h.0 as isize, key: PERMISO.into(), title: "Ver el pedido".into() });
+        } else if is_app_window(h) {
             let mut b = [0u16; 256];
             let n = GetWindowTextW(h, &mut b);
             if propia(&from_wide(&b[..n as usize])) {
@@ -676,7 +705,9 @@ impl Dock {
             left.push(Item { kind: Kind::App, key: p.target.clone(), label: p.name.clone(), pin: Some(i), wins: vec![] });
         }
         let (mut run, mut panel, mut ajustes): (Vec<Item>, Vec<Win>, Vec<Win>) = (vec![], vec![], vec![]);
+        let mut permiso: Vec<Win> = vec![];
         for w in wins {
+            if w.key == PERMISO { permiso.push(w); continue }
             if w.key.eq_ignore_ascii_case(&me) {
                 continue;
             }
@@ -710,7 +741,17 @@ impl Dock {
             left.extend(run);
         }
         let t = &self.tema;
-        if t.dock_monitor || t.dock_trash || t.dock_clock || t.dock_status || !panel.is_empty() { left.push(item(if t.islas { Kind::Gap } else { Kind::Sep }, "")) }
+        if t.dock_monitor || t.dock_trash || t.dock_clock || t.dock_status || !panel.is_empty() || !permiso.is_empty() { left.push(item(if t.islas { Kind::Gap } else { Kind::Sep }, "")) }
+        // el que ya está adelante no necesita aviso
+        let piden: Vec<isize> = permiso.iter().map(|w| w.hwnd).filter(|h| *h != fg).collect();
+        self.avisos.extend(&piden);
+        if carteles::permisos(&piden) {
+            self.bounce = Some((PERMISO.into(), Instant::now()));
+            self.animate();
+        }
+        self.pide = !piden.is_empty();
+        let t = &self.tema;
+        if !permiso.is_empty() { left.push(Item { key: PERMISO.into(), wins: permiso, ..item(Kind::Permiso, "Piden permiso de administrador") }) }
         if t.dock_monitor || !panel.is_empty() { left.push(Item { wins: panel, ..item(Kind::Monitor, "Recursos") }) }
         if t.dock_trash { left.push(item(Kind::Trash, "Papelera")) }
         if t.dock_status {
@@ -752,13 +793,14 @@ impl Dock {
             Kind::Start => ("~inicio", Icono::Inicio),
             Kind::Files => ("~archivos", Icono::Archivos),
             Kind::Monitor => ("~recursos", Icono::Recursos),
+            Kind::Permiso => (PERMISO, Icono::Escudo),
             _ if self.trash_full => ("~llena", Icono::PapeleraLlena),
             _ => ("~vacia", Icono::Papelera),
         }
     }
 
     fn ensure_icon(&mut self, i: usize) {
-        if matches!(self.items[i].kind, Kind::Start | Kind::Files | Kind::Monitor | Kind::Trash) {
+        if matches!(self.items[i].kind, Kind::Start | Kind::Files | Kind::Monitor | Kind::Trash | Kind::Permiso) {
             let (k, ic) = self.propio(&self.items[i].kind);
             if !self.icons.contains_key(k) { self.icons.insert(k.into(), to_icon(dibujo::dibujar(ic, self.tema.accent))); }
             return;
@@ -951,7 +993,7 @@ impl Dock {
                 match it.kind {
                     Kind::Gap => {}
                     Kind::Sep => fill_round(g, x + w / 2.0 - 0.5, by + bh * 0.2, self.px(1.0), bh * 0.6, 0.5, argb(60, line)),
-                    Kind::Start | Kind::Files | Kind::Monitor | Kind::Trash => {
+                    Kind::Start | Kind::Files | Kind::Monitor | Kind::Trash | Kind::Permiso => {
                         if let Some(Some(b)) = self.icons.get(self.propio(&it.kind).0) {
                             GdipDrawImageRectRect(g, b.bmp as _, ix, y, sz, sz, 0.0, 0.0, b._px.w as f32, b._px.h as f32, UnitPixel, std::ptr::null(), 0, std::ptr::null_mut());
                         }
@@ -1069,7 +1111,7 @@ impl Dock {
     fn step(&mut self) {
         let over = self.mouse.is_some() || self.menu_open;
         let ta = if over { 1.0 } else { 0.0 };
-        let ts = if self.cfg.autohide && !over { 1.0 } else { 0.0 };
+        let ts = if self.cfg.autohide && !over && !self.pide { 1.0 } else { 0.0 };
         self.amp += (ta - self.amp) * 0.24;
         self.slide += (ts - self.slide) * 0.2;
         if (self.amp - ta).abs() < 0.01 { self.amp = ta }
@@ -1139,6 +1181,11 @@ fn appbar_sync() {
         }
     }
     with(|d| { d.appbar = want; d.draw(); });
+}
+
+/// Lo mismo que hace la barra de Windows con el escudo que titila: pasar a la pantalla de permiso.
+unsafe fn ver_permiso(h: isize) {
+    if IsWindow(Some(hw(h))).as_bool() { SwitchToThisWindow(hw(h), true) }
 }
 
 unsafe fn focus(h: isize) {
@@ -1299,6 +1346,7 @@ fn start(item: &Item) {
         Kind::Clock | Kind::Bell => { centro(true); return }
         Kind::Status => { centro(false); return }
         Kind::Tray => { peek(); return }
+        Kind::Permiso => { if let Some(w) = item.wins.first() { unsafe { ver_permiso(w.hwnd) } } return }
         Kind::Trash => shell::launch("shell:RecycleBinFolder", "", "", None),
         Kind::Files => shell::launch(&item.key, "", "", None),
         Kind::Monitor => shell::launch(&sibling("eterdesk.exe"), "--recursos", "", None),
@@ -1319,7 +1367,7 @@ fn start(item: &Item) {
 fn click(i: usize) {
     let fg = unsafe { GetForegroundWindow() }.0 as isize; // en vivo: el aviso de foco puede no haber llegado
     let Some(Some(it)) = with(|d| d.items.get(i).cloned()) else { return };
-    if it.wins.is_empty() || it.kind == Kind::Start {
+    if it.wins.is_empty() || matches!(it.kind, Kind::Start | Kind::Permiso) {
         return start(&it);
     }
     unsafe {
@@ -1553,7 +1601,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
                     if with(|d| d.cfg.hide_taskbar && d.peek.is_none()) == Some(true) { taskbar::rehide_if_shown() }
                     with(|d| {
                         let ch = d.tick_slow();
-                        if d.ticks % 5 == 0 || GetForegroundWindow().0 as isize != d.fg { d.relayout() } else if ch { d.refresh(); d.draw() } else { d.check_fullscreen() }
+                        if d.ticks % 5 == 0 || permisos_abiertos() != d.items.iter().filter(|i| i.kind == Kind::Permiso).map(|i| i.wins.len()).sum::<usize>() || GetForegroundWindow().0 as isize != d.fg { d.relayout() } else if ch { d.refresh(); d.draw() } else { d.check_fullscreen() }
                     });
                 }
                 _ => {}

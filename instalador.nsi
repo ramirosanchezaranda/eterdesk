@@ -12,12 +12,12 @@ InstallDir "$LOCALAPPDATA\Programs\eterDesk"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ManifestDPIAware true
-VIProductVersion "0.5.1.0"
+VIProductVersion "0.5.2.0"
 VIAddVersionKey /LANG=0 "ProductName" "eterDesk"
 VIAddVersionKey /LANG=0 "FileDescription" "Instalador de eterDesk"
 VIAddVersionKey /LANG=0 "CompanyName" "eterCore"
 VIAddVersionKey /LANG=0 "LegalCopyright" "eterCore"
-VIAddVersionKey /LANG=0 "FileVersion" "0.5.1"
+VIAddVersionKey /LANG=0 "FileVersion" "0.5.2"
 !define MUI_ICON "res/eterdesk.ico"
 !define MUI_UNICON "res/eterdesk.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "res/lateral.bmp"
@@ -62,7 +62,7 @@ Section "eterDesk (dock, archivos y recursos)"
   CreateShortCut "$SMPROGRAMS\eterDesk\eterDesk Recursos.lnk" "$INSTDIR\eterdesk.exe" "--recursos"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "eterDesk"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "0.5.1"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "0.5.2"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "eterCore"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\dock.exe"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'

@@ -61,7 +61,21 @@ pub unsafe fn aparecio(h: HWND) {
     }
 }
 
+static PIDEN: Mutex<Vec<u32>> = Mutex::new(vec![]);
+/// Los permisos que siguen esperando. true = apareció uno nuevo. Los carteles se van solos al resolverse.
+pub fn permisos(h: &[isize]) -> bool {
+    let h: Vec<u32> = h.iter().map(|x| *x as u32).collect();
+    let antes = std::mem::replace(&mut *PIDEN.lock().unwrap(), h.clone());
+    let nuevos: Vec<u32> = h.into_iter().filter(|x| !antes.contains(x)).collect();
+    if ON.load(SeqCst) && !nuevos.is_empty() {
+        // uno solo alcanza, aunque lleguen varios juntos
+        mostrar(Aviso { id: nuevos[0], app: "Windows".into(), aumid: PERMISO.into(), titulo: "Piden permiso de administrador".into(), texto: "Tocá acá para ver qué programa es y decidir.".into(), cuando: 0 });
+    }
+    !nuevos.is_empty()
+}
+
 fn icono_de(a: &Aviso) -> Option<Bitmap> {
+    if a.aumid == PERMISO { return Some(dibujo::dibujar(Icono::Escudo, Tema::load().accent)) }
     if a.aumid.is_empty() { return shell::app_icon(&std::env::current_exe().ok()?.display().to_string()) }
     let t = format!("shell:AppsFolder\\{}", a.aumid);
     if !shell::existe(&t) { return None }
@@ -180,7 +194,7 @@ impl Estado {
             let alto = (54.0 + h).max(68.0);
             self.v.insert(0, Uno { a, ic: ic.and_then(to_icon), alto, y: 0.0, x: 0.0, resto: VIDA, sale: false });
         }
-        for u in self.v.iter_mut().filter(|u| !u.sale).skip(MAX) { u.sale = true }
+        for u in self.v.iter_mut().filter(|u| !u.sale && u.a.aumid != PERMISO).skip(MAX) { u.sale = true }
         self.antes = Instant::now();
         self.paso();
     }
@@ -193,7 +207,8 @@ impl Estado {
         let k = if anim { 1.0 - (-13.0 * dt).exp() } else { 1.0 };
         let (mut y, mut mueve) = (0.0, false);
         for u in &mut self.v {
-            if !u.sale && !quieto && u.x > 0.9 { u.resto -= dt; if u.resto <= 0.0 { u.sale = true } }
+            if u.a.aumid == PERMISO { if !PIDEN.lock().unwrap().contains(&u.a.id) { u.sale = true } }
+            else if !u.sale && !quieto && u.x > 0.9 { u.resto -= dt; if u.resto <= 0.0 { u.sale = true } }
             let meta = if u.sale { 0.0 } else { 1.0 };
             // el que entra ya nace en su lugar; los de abajo se corren
             if u.x == 0.0 { u.y = y }
@@ -268,6 +283,13 @@ impl Estado {
         u.sale = true;
         // la cruz solo saca el cartel: el aviso queda en la campana
         if !(x > cx + W - 38.0 && y < cy + 36.0) && !u.a.aumid.is_empty() {
+            if u.a.aumid == PERMISO {
+                let h = u.a.id as isize;
+                self.mouse = None;
+                self.paso();
+                unsafe { ver_permiso(h) }
+                return;
+            }
             let a = u.a.clone();
             std::thread::spawn(move || {
                 shell::com_init();

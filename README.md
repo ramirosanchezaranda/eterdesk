@@ -21,7 +21,7 @@ Dock, inicio, explorador de archivos, widgets y panel de control, con un solo di
 - **Inicio** a pantalla completa, con carpetas, búsqueda y manejo por teclado.
 - **Widgets** que se arrastran del Inicio al escritorio. También se pueden pedir con palabras a un modelo de IA.
 - **Preguntas a tus archivos:** cuenta, lista y mide carpetas leyendo el disco («¿cuántos PDF hay en Descargas?»), y para lo que dicen adentro usa búsqueda local (RAG) citando de qué archivo salió.
-- **Notificaciones propias:** los carteles de las apps se dibujan con el estilo de eterDesk.
+- **Notificaciones propias:** los carteles de las apps se dibujan con el estilo de eterDesk. También avisa cuando un programa espera permiso de administrador.
 - **Explorador de archivos** propio, con papelera, conflictos y arrastre.
 - **Recursos:** procesos, programas de inicio, limpieza y modo Eco para las apps en segundo plano.
 - **Ajustes:** temas, colores, tipografía y cambios sobre Windows, siempre con copia para deshacer.
@@ -71,7 +71,7 @@ Si `windres` no aparece: `set WINDRES=windres`.
 
 ## Estado
 
-Proyecto personal en desarrollo, versión 0.5.1, para Windows 10 y 11 de 64 bits.
+Proyecto personal en desarrollo, versión 0.5.2, para Windows 10 y 11 de 64 bits.
 
 - Las pruebas automáticas y las capturas se hicieron en Wine. Las capturas usan datos de ejemplo y el dock se compuso con su propia transparencia, que Wine no muestra.
 - El ejecutable no está firmado y Microsoft Defender lo marcó como `Wacatac.C!ml`, una detección automática. Hasta aclararlo con Microsoft no se publica un instalador: hay que compilarlo desde el código.
