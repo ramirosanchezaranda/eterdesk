@@ -1,7 +1,8 @@
 //! Notificaciones de Windows. Se leen con el permiso del usuario y no salen de la PC.
 use windows::UI::Notifications::{KnownNotificationBindings, Management::{UserNotificationListener, UserNotificationListenerAccessStatus as Acceso}, NotificationKinds};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Aviso {
     pub id: u32,
     pub app: String,
@@ -15,6 +16,8 @@ pub struct Aviso {
 
 /// Err = Windows no dio permiso o no lo permite a esta app. No llamar desde el hilo de la interfaz.
 pub fn leer(pedir: bool) -> Result<Vec<Aviso>, String> {
+    #[cfg(feature = "demo")]
+    if let Ok(b) = std::fs::read("C:\\avisos.json") { return serde_json::from_slice(&b).map_err(|e| e.to_string()) }
     let f = || -> windows::core::Result<Option<Vec<Aviso>>> {
         let l = UserNotificationListener::Current()?;
         let mut a = l.GetAccessStatus()?;

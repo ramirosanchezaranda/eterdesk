@@ -68,7 +68,7 @@ fn listen(ctx: Context) {
         for t in due {
             std::thread::spawn(move || {
                 unsafe { let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(MB_ICONASTERISK); }
-                shell::message("eterDesk", &format!("{t}: terminó el tiempo."), MB_ICONINFORMATION);
+                if !crate::win::aviso(&t, "Terminó el tiempo.") { shell::message("eterDesk", &format!("{t}: terminó el tiempo."), MB_ICONINFORMATION); }
             });
         }
     });
@@ -832,7 +832,7 @@ impl Inicio {
         if round(ui, a.shrink(4.0 * s), ic::PLUS, "Agregar un widget", Color32::TRANSPARENT, Color32::WHITE) { self.act(8) }
         if self.ctl == Some(8) { self.halo(ui, a.expand(3.0 * s), 24.0 * s) }
         glass(&p, wall, scr, c, 20.0 * s, 165, 1.0);
-        let t = if self.q.is_empty() { "Buscar" } else { "Enter abre · Esc borra" };
+        let t = if self.q.is_empty() { "Buscar" } else if self.q.trim().contains(' ') { "Enter abre o pregunta" } else { "Enter abre · Esc borra" };
         let g = ui::elide(ui, &format!("{}  {t}", ic::MAGNIFYING_GLASS), FontId::new(14.5 * s, fam("medium")), Color32::WHITE, 300.0 * s, 1, false);
         p.galley(c.center() - g.size() / 2.0, g, Color32::WHITE);
         let b = ui.interact(c, ui.id().with("buscar"), Sense::click()).on_hover_text("También podés escribir directamente");
@@ -1541,6 +1541,8 @@ impl Inicio {
             match k.and_then(|k| list.get(k).map(|s| (k, s.clone()))) {
                 Some((_, Slot::App(a))) => self.launch(&a),
                 Some((k, Slot::Folder { name, .. })) => { self.folder = Some((k, name)); self.fsel = 0 }
+                // varias palabras y ninguna app: es una pregunta
+                None if self.loaded && list.is_empty() && self.q.trim().contains(' ') => self.preguntar(self.q.clone()),
                 None => {}
             }
         }

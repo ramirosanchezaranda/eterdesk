@@ -119,10 +119,21 @@ pub fn chat(c: &IaCfg, system: &str, user: &str, schema: Option<&Value>) -> Resu
         Prov::Compatible => {
             if c.base().is_empty() || c.model.is_empty() { return Err("Faltan la dirección o el modelo en Ajustes > IA y archivos.".into()) }
             let k = format!("Bearer {}", c.secret()?);
-            let mut b = json!({"model": c.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]});
-            if let Some(s) = schema { b["response_format"] = json!({"type": "json_schema", "json_schema": {"name": "widget", "strict": true, "schema": s}}) }
             let h: Vec<(&str, &str)> = if c.key.is_empty() { vec![] } else { vec![("authorization", &k)] };
-            post(&format!("{}/chat/completions", c.base()), &h, &b, 180)?["choices"][0]["message"]["content"].as_str().map(String::from)
+            let mut r = Err(String::new());
+            // no todos los modelos aceptan un esquema (en Groq, varios dan error 400): se baja de a un escalón
+            for paso in if schema.is_some() { 0..3 } else { 2..3 } {
+                let sys = match schema { Some(s) if paso > 0 => format!("{system}\n\nRespondé únicamente con un objeto JSON que cumpla este esquema:\n{s}"), _ => system.to_string() };
+                let mut b = json!({"model": c.model, "messages": [{"role": "system", "content": sys}, {"role": "user", "content": user}]});
+                match (schema, paso) {
+                    (Some(s), 0) => b["response_format"] = json!({"type": "json_schema", "json_schema": {"name": "respuesta", "strict": true, "schema": s}}),
+                    (Some(_), 1) => b["response_format"] = json!({"type": "json_object"}),
+                    _ => {}
+                }
+                r = post(&format!("{}/chat/completions", c.base()), &h, &b, 180);
+                if !matches!(&r, Err(e) if e.starts_with("Error 4")) { break }
+            }
+            r?["choices"][0]["message"]["content"].as_str().map(String::from)
         }
     };
     let t = text.unwrap_or_default();

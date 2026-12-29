@@ -113,4 +113,5 @@ pub struct DockPatch {
     pub autohide: Option<bool>,
     pub hide_taskbar: Option<bool>,
     pub win_key: Option<bool>,
+    pub carteles: Option<bool>,
 }

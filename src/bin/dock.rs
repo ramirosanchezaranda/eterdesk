@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 //! Dock: una ventana en capas (alfa por píxel) dibujada con GDI+. Sin GPU, sin timers en reposo
 //! salvo un tick de 2 s: el consumo inactivo es prácticamente cero.
+#[path = "dock/carteles.rs"]
+mod carteles;
 use eterdesk::config::{self, DockCfg, EcoCfg, Pin};
 use eterdesk::dibujo::{self, Icono};
 use eterdesk::estado::{self, Estado, Red};
@@ -345,14 +347,10 @@ unsafe fn run() {
     ];
 
     let _ = RegisterShellHookWindow(hwnd);
-    // cuántas notificaciones hay; el permiso se pide al abrir el panel, no acá
-    std::thread::spawn(|| {
-        shell::com_init();
-        loop {
-            AVISOS.store(eterdesk::avisos::leer(false).map_or(-1, |v| v.len() as isize), SeqCst);
-            std::thread::sleep(Duration::from_secs(5));
-        }
-    });
+    // cuántas notificaciones hay y los carteles de cada una
+    carteles::ON.store(with(|d| d.cfg.carteles).unwrap_or(true), SeqCst);
+    carteles::crear(font, bold);
+    std::thread::spawn(carteles::vigilar);
     // widgets que se dejaron en el escritorio
     if std::fs::metadata(config::dir().join("escritorio.json")).is_ok_and(|m| m.len() > 4) && Path::new(&sibling("eterdesk.exe")).is_file() {
         let _ = shell::launch(&sibling("eterdesk.exe"), "--escritorio", "", None);
@@ -383,6 +381,7 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, _: u32, hwnd: HWND, obj: i3
     if GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CHILD.0 != 0 {
         return;
     }
+    carteles::aparecio(hwnd);
     with(|d| { SetTimer(Some(d.hwnd), T_REFRESH, 60, None); });
 }
 
@@ -1448,7 +1447,9 @@ fn patch(p: DockPatch) {
     c.magnify = p.magnify.unwrap_or(c.magnify);
     c.autohide = p.autohide.unwrap_or(c.autohide);
     c.win_key = p.win_key.unwrap_or(c.win_key);
+    c.carteles = p.carteles.unwrap_or(c.carteles);
     WIN_KEY.store(c.win_key, SeqCst);
+    carteles::ON.store(c.carteles, SeqCst);
     with(|d| { d.cfg = c; d.save(); d.relayout(); d.animate(); });
     appbar_sync();
 }
@@ -1579,12 +1580,17 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_COPYDATA => {
             let c = &*(lp.0 as *const windows::Win32::System::DataExchange::COPYDATASTRUCT);
-            if ![eterdesk::COPY_PIN, eterdesk::COPY_SET].contains(&c.dwData) || c.lpData.is_null() || c.cbData > 8192 {
+            if ![eterdesk::COPY_PIN, eterdesk::COPY_SET, eterdesk::COPY_AVISO].contains(&c.dwData) || c.lpData.is_null() || c.cbData > 8192 {
                 return LRESULT(0);
             }
             let b = std::slice::from_raw_parts(c.lpData as *const u8, c.cbData as usize);
             if c.dwData == eterdesk::COPY_SET {
                 return LRESULT(serde_json::from_slice::<DockPatch>(b).map(patch).is_ok() as isize);
+            }
+            if c.dwData == eterdesk::COPY_AVISO {
+                let Ok(a) = serde_json::from_slice(b) else { return LRESULT(0) };
+                std::thread::spawn(move || { shell::com_init(); carteles::mostrar(a) });
+                return LRESULT(1);
             }
             let ok = serde_json::from_slice::<Pin>(b).ok().and_then(|p| with(|d| {
                 let new = !d.cfg.pins.iter().any(|q| q.target.eq_ignore_ascii_case(&p.target));

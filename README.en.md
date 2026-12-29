@@ -20,7 +20,8 @@ Dock, start screen, file explorer, widgets and control panel, sharing one design
 - **Dock** that replaces the taskbar: open apps, alerts, sound, network and battery.
 - **Start screen** with folders, search and full keyboard control.
 - **Widgets** you drag from Start onto the desktop. You can also describe one to an AI model.
-- **Ask your files:** local retrieval (RAG) that answers and cites the source file.
+- **Ask your files:** counts, lists and measures folders by reading the disk, and uses local retrieval (RAG) with sources for what files say.
+- **Its own notification banners** for your apps, drawn in eterDesk style.
 - **File explorer** with recycle bin, conflict handling and drag and drop.
 - **Resources:** processes, startup apps, cleanup and an Eco mode for background apps.
 - **Settings:** themes, colors, type and Windows tweaks, always backed up so they can be undone.
@@ -64,7 +65,7 @@ makensis instalador.nsi     # creates dist/eterDesk-Setup.exe
 
 ## Status
 
-Personal project in progress, version 0.5, for 64-bit Windows 10 and 11.
+Personal project in progress, version 0.5.1, for 64-bit Windows 10 and 11.
 
 - Automated tests and screenshots were made on Wine. Screenshots use sample data, and the dock was composited with its own transparency, which Wine does not show.
 - The executable is unsigned and Microsoft Defender flagged it as `Wacatac.C!ml`, an automated detection. No installer is published until that is cleared with Microsoft; build it from source.

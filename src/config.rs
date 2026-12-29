@@ -27,6 +27,8 @@ pub struct DockCfg {
     pub hide_taskbar: bool,
     /// La tecla Windows abre nuestro Inicio
     pub win_key: bool,
+    /// carteles de notificaciones de eterDesk en vez de los de Windows
+    pub carteles: bool,
     /// Estado original de la barra de Windows mientras la tenemos oculta
     pub saved_taskbar_state: Option<u32>,
 }
@@ -42,6 +44,7 @@ impl Default for DockCfg {
             autohide: false,
             hide_taskbar: false,
             win_key: true,
+            carteles: true,
             saved_taskbar_state: None,
         }
     }

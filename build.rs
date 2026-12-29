@@ -6,7 +6,7 @@ fn main() {
     let out = env::var("OUT_DIR").unwrap();
     for (bin, desc) in [("dock", "eterDesk Dock"), ("eterdesk", "eterDesk Archivos")] {
         let rc = format!(
-            "#pragma code_page(65001)\n1 ICON \"res/eterdesk.ico\"\n1 24 \"res/app.manifest\"\n1 VERSIONINFO\nFILEVERSION 0,5,0,0\nPRODUCTVERSION 0,5,0,0\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"0c0a04b0\"\nBEGIN\nVALUE \"FileDescription\", \"{desc}\"\nVALUE \"ProductName\", \"eterDesk\"\nVALUE \"CompanyName\", \"eterCore\"\nVALUE \"FileVersion\", \"0.5.0\"\nVALUE \"ProductVersion\", \"0.5.0\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x0c0a, 1200\nEND\nEND\n"
+            "#pragma code_page(65001)\n1 ICON \"res/eterdesk.ico\"\n1 24 \"res/app.manifest\"\n1 VERSIONINFO\nFILEVERSION 0,5,1,0\nPRODUCTVERSION 0,5,1,0\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"0c0a04b0\"\nBEGIN\nVALUE \"FileDescription\", \"{desc}\"\nVALUE \"ProductName\", \"eterDesk\"\nVALUE \"CompanyName\", \"eterCore\"\nVALUE \"FileVersion\", \"0.5.1\"\nVALUE \"ProductVersion\", \"0.5.1\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x0c0a, 1200\nEND\nEND\n"
         );
         let (src, obj) = (Path::new(&out).join(format!("{bin}.rc")), Path::new(&out).join(format!("{bin}.o")));
         fs::write(&src, rc).unwrap();

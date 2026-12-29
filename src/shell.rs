@@ -144,6 +144,9 @@ unsafe fn sys_icon(index: i32) -> Option<Bitmap> {
     None
 }
 
+/// Windows conoce esa app o ese archivo.
+pub fn existe(target: &str) -> bool { unsafe { sys_index(target, false).is_some() } }
+
 /// El programa no trae ícono propio y Windows le pone el genérico.
 pub fn generic_icon(target: &str) -> bool {
     unsafe { target.to_lowercase().ends_with(".exe") && sys_index(target, false).is_some_and(|i| Some(i) == sys_index("x.exe", true)) }

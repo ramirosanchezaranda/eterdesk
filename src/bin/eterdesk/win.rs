@@ -248,6 +248,11 @@ pub fn pick_folder(owner: isize) -> Option<std::path::PathBuf> {
     }
 }
 
+/// Un cartel propio de eterDesk; false si el dock está cerrado.
+pub fn aviso(titulo: &str, texto: &str) -> bool {
+    let a = eterdesk::avisos::Aviso { app: "eterDesk".into(), titulo: titulo.into(), texto: texto.into(), ..Default::default() };
+    send_dock(eterdesk::COPY_AVISO, &serde_json::to_vec(&a).unwrap_or_default())
+}
 pub fn send_dock(id: usize, json: &[u8]) -> bool {
     use windows::Win32::System::DataExchange::COPYDATASTRUCT;
     let Some(h) = eterdesk::shell::dock_window() else { return false };

@@ -22,6 +22,8 @@ pub const MSG_QUIT: u32 = 0x8000 + 41;
 pub const COPY_PIN: usize = 0xE7E1;
 /// WM_COPYDATA al dock: cambiar opciones (DockPatch en JSON)
 pub const COPY_SET: usize = 0xE7E2;
+/// WM_COPYDATA al dock: mostrar un cartel (Aviso en JSON)
+pub const COPY_AVISO: usize = 0xE7E3;
 /// Evento que muestra u oculta el Inicio
 pub const EV_INICIO: &str = "Local\\eterDesk.Inicio";
 /// Evento que avisa a los widgets del escritorio que hay algo nuevo

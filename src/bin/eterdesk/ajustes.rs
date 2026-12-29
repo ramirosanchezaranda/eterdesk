@@ -47,7 +47,8 @@ pub struct Ajustes {
     models: Vec<String>,
     prog: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    stats: Option<(usize, usize, bool, u64)>,
+    stats: Option<(usize, bool, bool, u64)>,
+    permiso: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
     mtx: mpsc::Sender<Net>,
     mrx: mpsc::Receiver<Net>,
     tx: mpsc::Sender<Result<Option<String>, String>>,
@@ -82,7 +83,7 @@ impl Ajustes {
             sec: if ia { Sec::Ia } else { Sec::Temas }, saved: t.clone(), t, dirty: None, dock: config::load("dock.json"), autostart: startup::autostart(), hidden: hidden(), glows,
             logo: png(ctx, "logo", include_bytes!("../../../res/logo.png")), brand: png(ctx, "marca", include_bytes!("../../../res/marca.png")),
             wall: None, wall_stamp: None, note: None, ask: None, tx, rx,
-            ia: IaCfg::load(), key: String::new(), models: vec![], prog: Default::default(), cancel: Default::default(), stats: stats(), mtx, mrx,
+            ia: IaCfg::load(), key: String::new(), models: vec![], prog: Default::default(), cancel: Default::default(), stats: stats(), mtx, mrx, permiso: mirar_permiso(),
         }
     }
 
@@ -296,6 +297,24 @@ impl Ajustes {
             check(ui, p, "Rebotar al abrir una app", "", &mut t.dock_bounce);
             check(ui, p, "Marca en las apps abiertas", "", &mut t.dock_dots);
         });
+        group(ui, p, "Notificaciones", |ui| {
+            if check(ui, p, "Carteles de eterDesk", "Llamadas, alarmas y seguridad siguen con los de Windows", &mut c.carteles) { d.carteles = Some(c.carteles) }
+            let permiso = self.permiso.lock().unwrap().clone();
+            let sub = match &permiso { Some(Ok(())) => "Permitido", Some(Err(_)) => "Falta el permiso: sin eso siguen saliendo los de Windows", None => "Comprobando…" };
+            row(ui, p, "Permiso de Windows", sub, |ui| {
+                if ui.button("Ver un ejemplo").clicked() { win::aviso("Así se ven tus notificaciones", "Tocalas para abrir la app. Con el mouse encima, esperan."); }
+                if matches!(permiso, Some(Err(_))) && ui.button("Dar permiso").clicked() {
+                    let k = self.permiso.clone();
+                    std::thread::spawn(move || {
+                        shell::com_init();
+                        let r = eterdesk::avisos::leer(true).map(|_| ());
+                        // ya se había negado: Windows no vuelve a preguntar
+                        if r.is_err() { let _ = shell::launch("ms-settings:privacy-notifications", "", "", None); }
+                        *k.lock().unwrap() = Some(r);
+                    });
+                }
+            });
+        });
         group(ui, p, "Mostrar en el dock", |ui| {
             check(ui, p, "Recursos", "", &mut t.dock_monitor);
             check(ui, p, "Papelera", "", &mut t.dock_trash);
@@ -449,13 +468,13 @@ impl Ajustes {
                 std::thread::spawn(move || { shell::com_init(); if let Some(f) = win::pick_folder(own) { let _ = t.send(Net::Folder(f)); x.request_repaint() } });
             });
             let prog = self.prog.lock().unwrap().clone();
-            let sub = match (&prog, &self.stats) { (Some(t), _) => t.clone(), (None, Some((d, _, v, w))) => format!("{d} archivos{}. Actualizado el {}", if *v { ", por palabras y significado" } else { ", por palabras" }, ops::date((w + 11_644_473_600) * 10_000_000)), _ => "Todavía no se leyó nada".into() };
+            let sub = match (&prog, &self.stats) { (Some(t), _) => t.clone(), (None, Some((d, l, v, w))) => format!("{d} archivos{}{}. Actualizado el {}", if *l { " (el máximo: elegí menos carpetas para que entren otros)" } else { "" }, if *v { ", por palabras y significado" } else { ", por palabras" }, ops::date((w + 11_644_473_600) * 10_000_000)), _ => "Todavía no se leyó nada".into() };
             row(ui, p, "Índice", &sub, |ui| {
                 if prog.is_some() { if ui.button("Cancelar").clicked() { self.cancel.store(true, std::sync::atomic::Ordering::SeqCst) } ui.add(Spinner::new().size(16.0)); }
                 else if ui.add_enabled(!self.ia.folders.is_empty() || self.stats.is_some(), Button::new("Actualizar")).clicked() { self.index(&ctx) }
             });
         });
-        help(ui, p, if self.ia.on() && self.ia.local() { "El índice y las preguntas quedan en tu PC. Para que busque también por significado, instalá en Ollama un modelo de embeddings: ollama pull embeddinggemma" } else if self.ia.on() { "El índice queda en tu PC. Al preguntar, los fragmentos que coinciden se envían al servicio que elegiste." } else { "Sin modelo igual podés buscar dentro de tus archivos: muestra los fragmentos que coinciden." });
+        help(ui, p, if self.ia.on() && self.ia.local() { "El índice y las preguntas quedan en tu PC. Para que busque también por significado, instalá en Ollama un modelo de embeddings: ollama pull embeddinggemma" } else if self.ia.on() { "El índice queda en tu PC. Al preguntar por lo que dice un archivo, los fragmentos que coinciden se envían al servicio que elegiste. Contar, listar o medir carpetas se hace acá: al servicio solo puede ir la pregunta." } else { "Sin modelo igual podés buscar dentro de tus archivos: muestra los fragmentos que coinciden." });
         help(ui, p, "No lee archivos ocultos, los que están solo en la nube ni los que suelen guardar claves (.env, contraseñas).");
         if self.ia != before { self.ia.save() }
     }
@@ -527,11 +546,18 @@ impl Ajustes {
     }
 }
 
-fn stats() -> Option<(usize, usize, bool, u64)> {
+fn mirar_permiso() -> std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>> {
+    let k = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let q = k.clone();
+    std::thread::spawn(move || { shell::com_init(); let r = eterdesk::avisos::leer(false).map(|_| ()); *q.lock().unwrap() = Some(r) });
+    k
+}
+
+fn stats() -> Option<(usize, bool, bool, u64)> {
     Index::stamp()?;
     let i = Index::load();
-    let (d, c, v) = i.count();
-    Some((d, c, v, i.when))
+    let (d, _, v) = i.count();
+    Some((d, i.lleno, v, i.when))
 }
 
 fn hidden() -> Vec<(String, String)> {

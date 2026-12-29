@@ -20,6 +20,8 @@ pub struct Index {
     pub docs: Vec<Doc>,
     pub embed_model: String,
     pub when: u64,
+    /// se llegó al máximo: quedaron archivos sin leer
+    pub lleno: bool,
     #[serde(skip)]
     vecs: HashMap<u64, Vec<f32>>,
 }
@@ -28,6 +30,8 @@ pub struct Hit { pub path: PathBuf, pub text: String }
 
 const TXT: &[&str] = &["txt", "md", "markdown", "rs", "ts", "tsx", "js", "jsx", "json", "py", "html", "css", "toml", "yml", "yaml", "csv", "sql", "php", "java", "kt", "go", "c", "h", "cpp", "log", "ini"];
 const SKIP: &[&str] = &["node_modules", "target", ".git", ".next", "dist", "build", "venv", ".venv", "__pycache__", "appdata", "$recycle.bin", ".cache"];
+/// En la raíz de un disco, lo que no es del usuario
+const SISTEMA: &[&str] = &["windows", "program files", "program files (x86)", "archivos de programa", "programdata", "perflogs", "recovery", "intel", "amd", "nvidia"];
 const MAX_DOCS: usize = 6000;
 const MAX_CHUNKS: usize = 40_000;
 
@@ -120,7 +124,8 @@ impl Index {
     pub fn update(c: &IaCfg, say: impl Fn(String) -> bool) -> Result<Index, String> {
         let old = Index::load();
         let mut have: HashMap<PathBuf, Doc> = old.docs.into_iter().map(|d| (d.path.clone(), d)).collect();
-        let (mut st, mut docs, mut chunks, mut seen) = (c.folders.clone(), vec![], 0, HashSet::new());
+        let (mut st, mut docs, mut chunks, mut seen) = (inicio(&c.folders), vec![], 0, HashSet::new());
+        let mut lleno = false;
         while let Some(d) = st.pop() {
             if !seen.insert(d.clone()) { continue }
             for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
@@ -129,13 +134,13 @@ impl Index {
                 // ocultos, enlaces y archivos que solo están en la nube quedan afuera
                 if a & 6 != 0 || m.is_symlink() || ops::is_cloud_only(a) { continue }
                 let name = e.file_name().to_string_lossy().to_lowercase();
-                if m.is_dir() { if !SKIP.contains(&name.as_str()) { st.push(p) } continue }
+                if m.is_dir() { if !SKIP.contains(&name.as_str()) && !name.starts_with('.') && !(d.parent().is_none() && SISTEMA.contains(&name.as_str())) { st.push(p) } continue }
                 let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
                 let doc = ["docx", "pdf"].contains(&ext.as_str());
                 if !(doc || TXT.contains(&ext.as_str())) || m.file_size() > if doc { 40 << 20 } else { 2 << 20 } || m.file_size() == 0 { continue }
                 // archivos que suelen guardar claves
                 if name.starts_with(".env") || name.contains("password") || name.contains("contraseña") || name.contains("secret") || name.contains("credential") || name.ends_with("-lock.json") { continue }
-                if docs.len() >= MAX_DOCS || chunks >= MAX_CHUNKS { st.clear(); break }
+                if docs.len() >= MAX_DOCS || chunks >= MAX_CHUNKS { lleno = true; st.clear(); break }
                 let x = match have.remove(&p) {
                     Some(d) if d.mtime == m.last_write_time() && d.size == m.file_size() => d,
                     _ => {
@@ -147,7 +152,7 @@ impl Index {
                 docs.push(x);
             }
         }
-        let mut ix = Index { docs, embed_model: old.embed_model, when: secs(), vecs: old.vecs };
+        let mut ix = Index { docs, embed_model: old.embed_model, when: secs(), lleno, vecs: old.vecs };
         // vectores: opcionales, y solo con un modelo local
         let model = if c.prov == Prov::Ollama { ia::models(c).ok().and_then(|m| m.into_iter().find(|m| ia::is_embed(m))) } else { None };
         if let Some(m) = model {
@@ -204,6 +209,13 @@ impl Index {
     }
 }
 
+/// Por dónde empezar, de último a primero: con el disco entero elegido, primero van las carpetas del usuario.
+fn inicio(f: &[PathBuf]) -> Vec<PathBuf> {
+    let mut v = f.to_vec();
+    v.extend([dirs::home_dir(), dirs::download_dir(), dirs::desktop_dir(), dirs::document_dir()].into_iter().flatten().filter(|p| crate::disco::permitida(p, f)));
+    v
+}
+
 fn unit(v: Vec<f32>) -> Vec<f32> {
     let n = v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
     v.into_iter().map(|x| x / n).collect()
@@ -222,6 +234,8 @@ fn tokens(s: &str) -> Vec<String> {
 pub struct Answer { pub text: Option<String>, pub hits: Vec<Hit> }
 
 pub fn ask(c: &IaCfg, ix: &Index, q: &str) -> Result<Answer, String> {
+    if let Some(a) = crate::disco::responder(c, q) { return Ok(a) }
+    if ix.docs.is_empty() { return Ok(Answer { text: Some("Para responder por lo que dicen tus archivos primero los tengo que leer. Tocá Actualizar en Ajustes > IA y archivos.".into()), hits: vec![] }) }
     let hits = ix.search(c, q, 6);
     if !c.on() { return Ok(Answer { text: None, hits }) }
     let sys = "Respondés preguntas del usuario sobre sus propios archivos, en español rioplatense, corto y directo. \

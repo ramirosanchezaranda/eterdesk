@@ -2,6 +2,7 @@
 mod ajustes;
 mod apps;
 mod centro;
+mod disco;
 mod escritorio;
 mod host;
 mod http;

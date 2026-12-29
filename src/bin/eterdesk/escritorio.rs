@@ -119,7 +119,7 @@ impl Escritorio {
                 let t = p.w.spec.titulo.clone();
                 std::thread::spawn(move || {
                     unsafe { let _ = windows::Win32::System::Diagnostics::Debug::MessageBeep(MB_ICONASTERISK); }
-                    shell::message("eterDesk", &format!("{t}: terminó el tiempo."), MB_ICONINFORMATION);
+                    if !crate::win::aviso(&t, "Terminó el tiempo.") { shell::message("eterDesk", &format!("{t}: terminó el tiempo."), MB_ICONINFORMATION); }
                 });
             }
         }
